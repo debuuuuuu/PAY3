@@ -9,6 +9,8 @@ import type { Request, Response } from "express";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import * as z from "zod/v4";
+import { recoveryService, type RecoveryService } from "./recovery-service.js";
+import { registerRecoveryTools } from "./recovery-tools.js";
 import {
   extractMcpToken,
   resolveMcpToken,
@@ -36,7 +38,7 @@ function textResult(data: unknown, isError = false) {
   };
 }
 
-function createPay3McpServer(ctx: McpSessionCtx): McpServer {
+function createPay3McpServer(ctx: McpSessionCtx, recovery: RecoveryService): McpServer {
   const server = new McpServer(
     { name: "pay3", version: "0.1.0" },
     { capabilities: { tools: {} } }
@@ -205,12 +207,19 @@ function createPay3McpServer(ctx: McpSessionCtx): McpServer {
     }
   );
 
+  registerRecoveryTools(server, {
+    start: input => recovery.start(ctx, input),
+    status: id => recovery.status(ctx, id),
+    reconcile: id => recovery.reconcile(ctx, id),
+  });
+
   return server;
 }
 
 export async function handleMcpHttp(
   req: Request,
-  res: Response
+  res: Response,
+  recovery: RecoveryService = recoveryService
 ): Promise<void> {
   if (req.method === "GET" || req.method === "DELETE") {
     res
@@ -238,7 +247,7 @@ export async function handleMcpHttp(
   const server = createPay3McpServer({
     userId: auth.userId,
     sessionId: auth.sessionId,
-  });
+  }, recovery);
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

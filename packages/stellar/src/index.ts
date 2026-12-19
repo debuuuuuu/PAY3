@@ -1,5 +1,8 @@
 import { Horizon, Keypair, Networks } from "@stellar/stellar-sdk";
 
+// Keep transaction builders and RPC responses on the same SDK version.
+export * as stellarSdk from "@stellar/stellar-sdk";
+
 export {
   xlmToStroops,
   stroopsToXlm,

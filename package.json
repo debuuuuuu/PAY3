@@ -26,7 +26,10 @@
     "lint:contract": "cargo clippy --manifest-path contracts/smart-account/Cargo.toml --all-targets -- -D warnings",
     "db:generate": "npm run generate -w @pay3/database",
     "db:push": "npm run push -w @pay3/database",
-    "db:migrate": "npm run migrate -w @pay3/database"
+    "db:migrate": "npm run migrate -w @pay3/database",
+    "test:recovery": "node --import tsx --test apps/api/test/recovery-core.test.ts apps/api/test/recovery-owner.test.ts",
+    "test:mcp-recovery": "node --import tsx --test apps/api/test/mcp-recovery.test.ts",
+    "test:local-e2e": "node scripts/test-local-e2e.mjs"
   },
   "dependencies": {
     "stellar-devkit-mcp": "^1.0.6"

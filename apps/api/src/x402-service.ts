@@ -6,6 +6,7 @@ import { getHorizonServer } from "@pay3/stellar";
 import { executeTransfer } from "./transfer-service.js";
 import {
   buildX402PaymentHeader,
+  readBoundedJson,
   parseX402Challenge,
   type X402Accept,
 } from "./x402.js";
@@ -48,20 +49,34 @@ export function assertAllowedFetchUrl(url: string): URL {
 
 function pickAccept(
   challenge: ReturnType<typeof parseX402Challenge>,
-  maxAmount?: string
+  maxAmount?: string,
+  recoveryMode = false
 ): X402Accept {
   if (!challenge?.accepts.length) {
     throw new X402Error("No payable x402 accept found in 402 response", 502);
   }
   const accept = challenge.accepts[0];
-  if (maxAmount) {
+  if (recoveryMode && accept.asset !== "XLM") {
+    throw new X402Error("Recovery purchases require XLM", 403);
+  }
+  if (maxAmount && !recoveryMode) {
     const max = Number(maxAmount);
     const need = Number(accept.amount);
     if (Number.isFinite(max) && Number.isFinite(need) && need > max) {
-      throw new X402Error(
-        `API requires ${accept.amount} ${accept.asset} but max_amount is ${maxAmount}`,
-        403
-      );
+      throw new X402Error(`API requires ${accept.amount} ${accept.asset} but max_amount is ${maxAmount}`, 403);
+    }
+  }
+  if (maxAmount && recoveryMode) {
+    const units = (value: string) => {
+      if (!/^(?:0|[1-9]\d{0,5})(?:\.\d{1,7})?$/.test(value)) {
+        throw new X402Error("Invalid payment amount", 400);
+      }
+      const [whole, fraction = ""] = value.split(".");
+      return BigInt(whole) * 10_000_000n + BigInt(fraction.padEnd(7, "0"));
+    };
+    if (units(accept.amount) <= 0n) throw new X402Error("Invalid payment amount", 400);
+    if (units(accept.amount) > units(maxAmount)) {
+      throw new X402Error(`API requires ${accept.amount} ${accept.asset} but max_amount is ${maxAmount}`, 403);
     }
   }
   return accept;
@@ -73,28 +88,31 @@ export async function executeX402Fetch(input: {
   url: string;
   maxAmount?: string;
   idempotencyKey?: string;
-}): Promise<{
+  recoveryMode?: boolean;
+}, dependencies: { executeTransfer: typeof executeTransfer } = { executeTransfer }): Promise<{
   status: number;
   paid: boolean;
   paymentTxHash?: string;
   body: unknown;
 }> {
   const url = assertAllowedFetchUrl(input.url.trim()).toString();
+  const readJson = (response: Response) => input.recoveryMode ? readBoundedJson(response) : response.json();
   const first = await fetch(url, {
     method: "GET",
+    ...(input.recoveryMode ? { redirect: "error" as const, signal: AbortSignal.timeout(15000) } : {}),
     headers: { Accept: "application/json" },
   });
 
   if (first.status !== 402) {
-    const body = await first.json().catch(() => ({}));
+    const body = await readJson(first).catch(() => ({}));
     return { status: first.status, paid: false, body };
   }
 
-  const challengeJson = await first.json().catch(() => null);
+  const challengeJson = await readJson(first).catch(() => null);
   const challenge = parseX402Challenge(challengeJson);
-  const accept = pickAccept(challenge, input.maxAmount?.trim());
+  const accept = pickAccept(challenge, input.maxAmount?.trim(), input.recoveryMode);
 
-  const payResult = await executeTransfer({
+  const payResult = await dependencies.executeTransfer({
     userId: input.userId,
     sessionId: input.sessionId,
     recipient: accept.payTo,
@@ -132,12 +150,13 @@ export async function executeX402Fetch(input: {
   const proof = buildX402PaymentHeader(tx.stellarTransactionHash);
   const retry = await fetch(url, {
     method: "GET",
+    ...(input.recoveryMode ? { redirect: "error" as const, signal: AbortSignal.timeout(15000) } : {}),
     headers: {
       Accept: "application/json",
       "X-Payment": proof,
     },
   });
-  const body = await retry.json().catch(() => ({}));
+  const body = await readJson(retry);
   return {
     status: retry.status,
     paid: true,

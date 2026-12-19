@@ -1,3 +1,4 @@
+import { recoveryRouter } from "./routes/recovery.js";
 import "./env.js";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -16,8 +17,9 @@ import { mcpRouter } from "./routes/mcp.js";
 import { auditRouter, usageRouter } from "./routes/audit.js";
 import { demoX402Router } from "./routes/demo-x402.js";
 import { handleMcpHttp } from "./mcp-http.js";
+import type { RecoveryService } from "./recovery-service.js";
 
-export function createApp() {
+export function createApp(options: { recoveryService?: RecoveryService } = {}) {
   const app = express();
   const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
 
@@ -45,6 +47,7 @@ export function createApp() {
   app.use("/auth", authQrRouter);
   app.use("/smart-account", smartAccountRouter);
   app.use("/history", historyRouter);
+  app.use("/recovery", recoveryRouter);
   app.use("/contacts", contactsRouter);
   app.use("/sessions", sessionsRouter);
   app.use("/policy", policyRouter);
@@ -55,7 +58,7 @@ export function createApp() {
   app.use("/demo/x402", demoX402Router);
   // Exact /mcp = Streamable HTTP protocol; /mcp/* = REST used by local stdio MCP
   app.all("/mcp", (req, res) => {
-    void handleMcpHttp(req, res);
+    void handleMcpHttp(req, res, options.recoveryService);
   });
   app.use("/mcp", mcpRouter);
 

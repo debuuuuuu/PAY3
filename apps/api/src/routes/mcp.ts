@@ -1,3 +1,5 @@
+import { RecoveryError } from "../recovery-core.js";
+import { startX402Recovery, getX402Recovery, reconcileX402Recovery } from "../recovery-service.js";
 import { Router } from "express";
 import { requireMcpAuth, type McpAuthedRequest } from "../middleware/mcp-auth.js";
 import {
@@ -102,4 +104,37 @@ mcpRouter.post("/x402-fetch", async (req, res) => {
     }
   );
   res.status(result.status).json(result.body);
+});
+
+// Opt-in recovery API. Reconciliation never initiates a transfer.
+mcpRouter.post("/x402-recovery", async (req, res) => {
+  const { userId, sessionId } = req as McpAuthedRequest;
+  try {
+    const result = await startX402Recovery({ userId, sessionId }, req.body);
+    res.status(result.state === "COMPLETE" ? 200 : 202).json(result);
+  } catch (error) {
+    res.status(error instanceof RecoveryError ? error.status : 500)
+      .json({ error: error instanceof RecoveryError ? error.message : "Recovery request failed" });
+  }
+});
+
+mcpRouter.get("/x402-recovery/:id", async (req, res) => {
+  const { userId, sessionId } = req as unknown as McpAuthedRequest;
+  try {
+    res.json(await getX402Recovery({ userId, sessionId }, String(req.params.id)));
+  } catch (error) {
+    res.status(error instanceof RecoveryError ? error.status : 500)
+      .json({ error: error instanceof RecoveryError ? error.message : "Recovery lookup failed" });
+  }
+});
+
+mcpRouter.post("/x402-recovery/:id/reconcile", async (req, res) => {
+  const { userId, sessionId } = req as unknown as McpAuthedRequest;
+  try {
+    const result = await reconcileX402Recovery({ userId, sessionId }, String(req.params.id));
+    res.status(result.state === "COMPLETE" ? 200 : 202).json(result);
+  } catch (error) {
+    res.status(error instanceof RecoveryError ? error.status : 500)
+      .json({ error: error instanceof RecoveryError ? error.message : "Recovery reconciliation failed" });
+  }
 });

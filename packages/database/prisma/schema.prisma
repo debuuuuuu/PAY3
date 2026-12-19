@@ -24,6 +24,7 @@ model User {
   approvals     ApprovalRequest[]
   usageRecords  UsageRecord[]
   auditLogs     AuditLog[]
+  recoveryPurchases RecoveryPurchase[]
 }
 
 model Wallet {
@@ -116,6 +117,7 @@ model AiSession {
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   policy       Policy?       @relation(fields: [policyId], references: [id])
   transactions Transaction[]
+  recoveryPurchases RecoveryPurchase[]
 
   @@index([userId, status])
 }
@@ -225,4 +227,28 @@ model QrLoginSession {
   claimedAt  DateTime?
 
   @@index([status, expiresAt])
+}
+
+// Opt-in x402 recovery records. A payment key is allocated before any transfer.
+model RecoveryPurchase {
+  id           String   @id @default(cuid())
+  userId       String
+  sessionId    String
+  requestKey   String
+  intentDigest String
+  url          String
+  maxAmount    String
+  paymentKey   String   @unique
+  state        String   @default("IN_FLIGHT")
+  resultJson   String?
+  resultDigest String?
+  failureCode  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session AiSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sessionId, requestKey])
+  @@index([userId, createdAt])
 }

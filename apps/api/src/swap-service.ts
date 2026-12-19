@@ -16,6 +16,7 @@ import {
 } from "@pay3/transaction-engine";
 import {
   getHorizonServer,
+  stellarSdk,
   getNetworkPassphrase,
   isTechnicalSubmitError,
   signTransactionXdr,
@@ -373,7 +374,7 @@ async function buildSwapOrCreateTrustline(opts: {
       secret: opts.secret,
       xdr: trust.xdr,
     });
-    const { TransactionBuilder } = await import("@stellar/stellar-sdk");
+    const { TransactionBuilder } = stellarSdk;
     const envelope = TransactionBuilder.fromXDR(
       signedTrust,
       getNetworkPassphrase()

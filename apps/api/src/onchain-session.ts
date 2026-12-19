@@ -2,14 +2,9 @@
  * Build / confirm on-chain session registration & revocation (Phase 9c).
  * Owner Freighter signs; relayer never holds the owner key.
  */
-import {
-  Address,
-  BASE_FEE,
-  Keypair,
-  Operation,
-  TransactionBuilder,
-  rpc,
-} from "@stellar/stellar-sdk";
+import { stellarSdk } from "@pay3/stellar";
+
+const { Address, BASE_FEE, Keypair, Operation, TransactionBuilder, rpc } = stellarSdk;
 import {
   buildSessionAdminOp,
   getNativeSacContractId,
@@ -155,7 +150,7 @@ export async function readContractOwner(
   contractId: string
 ): Promise<string> {
   const server = getRpcServer();
-  const { Contract, Account } = await import("@stellar/stellar-sdk");
+  const { Contract, Account } = stellarSdk;
   const c = new Contract(contractId);
   const phantom = Keypair.random().publicKey();
   const tx = new TransactionBuilder(new Account(phantom, "0"), {

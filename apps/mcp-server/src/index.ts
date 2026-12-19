@@ -189,6 +189,25 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         required: ["url"],
       },
     },
+    {
+      name: "x402_recoverable_fetch",
+      description: "Opt-in recoverable x402 purchase. Reuse the same idempotency key when retrying. May pay within session policy and max_amount.",
+      inputSchema: { type: "object", properties: {
+        url: { type: "string", description: "Exact allowlisted recovery URL" },
+        max_amount: { type: "string", description: "Maximum XLM as a decimal" },
+        idempotency_key: { type: "string", description: "Stable key for this purchase" },
+      }, required: ["url", "max_amount", "idempotency_key"] },
+    },
+    {
+      name: "x402_recovery_status",
+      description: "Read recovery status and saved result for this session.",
+      inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    },
+    {
+      name: "x402_reconcile",
+      description: "Retrieve a paid result using existing proof. Never initiates another payment.",
+      inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    },
   ],
 }));
 
@@ -258,6 +277,22 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           idempotencyKey: args.idempotency_key ?? args.idempotencyKey,
         }),
       });
+      return textResult(body, !ok);
+    }
+
+    if (name === "x402_recoverable_fetch") {
+      const { ok, body } = await apiFetch("/mcp/x402-recovery", {
+        method: "POST", body: JSON.stringify({
+          url: args.url, maxAmount: args.max_amount, idempotencyKey: args.idempotency_key,
+        }),
+      });
+      return textResult(body, !ok);
+    }
+    if (name === "x402_recovery_status" || name === "x402_reconcile") {
+      if (typeof args.id !== "string" || !args.id) return textResult({ error: "id required" }, true);
+      const path = "/mcp/x402-recovery/" + encodeURIComponent(args.id);
+      const { ok, body } = await apiFetch(name === "x402_reconcile" ? path + "/reconcile" : path,
+        name === "x402_reconcile" ? { method: "POST" } : undefined);
       return textResult(body, !ok);
     }
 

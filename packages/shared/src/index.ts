@@ -150,6 +150,7 @@ export const DASHBOARD_NAV = [
   { href: "/dashboard/sessions", label: "Sessions" },
   { href: "/dashboard/policies", label: "Policies" },
   { href: "/dashboard/history", label: "History" },
+  { href: "/dashboard/recovery", label: "Payment recovery" },
   { href: "/dashboard/approvals", label: "Approvals" },
   { href: "/dashboard/audit", label: "Audit" },
   { href: "/dashboard/settings", label: "Settings" },

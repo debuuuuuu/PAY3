@@ -315,7 +315,9 @@ export async function mcpX402Fetch(
     url: string;
     maxAmount?: string;
     idempotencyKey?: string;
-  }
+    recoveryMode?: boolean;
+  },
+  runFetch: typeof executeX402Fetch = executeX402Fetch
 ): Promise<McpToolResult> {
   const url = String(args.url ?? "").trim();
   if (!url) {
@@ -343,11 +345,12 @@ export async function mcpX402Fetch(
   }
 
   try {
-    const result = await executeX402Fetch({
+    const result = await runFetch({
       userId: ctx.userId,
       sessionId: ctx.sessionId,
       url,
       maxAmount: args.maxAmount ? String(args.maxAmount) : undefined,
+      recoveryMode: args.recoveryMode === true,
       idempotencyKey: args.idempotencyKey
         ? String(args.idempotencyKey)
         : undefined,
