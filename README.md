@@ -46,6 +46,8 @@ Policy-gated AI finance via Model Context Protocol (MCP) without handing your pr
   ·
   <a href="docs/MCP_SETUP.md"><strong>MCP Setup</strong></a>
   ·
+  <a href="docs/REBOUND_RECOVERY.md"><strong>Payment Recovery</strong></a>
+  ·
   <a href="docs/STATUS_REPORT.md"><strong>Status Matrix</strong></a>
   ·
   <a href="docs/ROADMAP.md"><strong>Roadmap</strong></a>
@@ -75,9 +77,10 @@ Policy-gated AI finance via Model Context Protocol (MCP) without handing your pr
 15. [What Pay3 Does NOT Do](#what-pay3-does-not-do)
 16. [Tech Stack](#tech-stack)
 17. [Quick Start (Local Development)](#quick-start-local-development)
-18. [Production & Mainnet Status Matrix](#production--mainnet-status-matrix)
-19. [Documentation Suite](#documentation-suite)
-20. [Roadmap](#roadmap)
+18. [Recoverable x402 Payments](#recoverable-x402-payments)
+19. [Production & Mainnet Status Matrix](#production--mainnet-status-matrix)
+20. [Documentation Suite](#documentation-suite)
+21. [Roadmap](#roadmap)
 
 </details>
 
@@ -507,6 +510,44 @@ npm run dev:api
 
 ---
 
+## Recoverable x402 Payments
+
+Pay3's recovery pilot lets an authorized MCP session retrieve a paid API result
+after a lost response using the original Stellar transaction proof. Reusing the
+same idempotency key prevents a duplicate purchase. Recovery requires a trusted
+provider that supports replaying the original result.
+
+| MCP tool | Purpose |
+| :--- | :--- |
+| `x402_recoverable_fetch` | Request a purchase within the session policy and maximum XLM amount. |
+| `x402_recovery_status` | Read the purchase state and any saved result. |
+| `x402_reconcile` | Retrieve the result using existing proof without sending another payment. |
+
+The dashboard's **More → Payment recovery** page shows purchase states.
+
+### Test locally
+
+```bash
+npm run test:recovery
+npm run test:mcp-recovery
+```
+
+For the full hosted MCP, PostgreSQL and browser test, configure a local
+`PAY3_TEST_POSTGRES_URL` with permission to create a disposable database, then run
+
+```bash
+PAY3_TEST_WEB=1 PAY3_TEST_BROWSER=1 npm run test:local-e2e
+```
+
+The browser test requires Chrome. Local tests simulate settlement and never
+submit a Stellar transaction. The recovery pilot has not been deployed to
+production or verified with a live Testnet payment.
+
+See [recovery setup, configuration and release guidance](docs/REBOUND_RECOVERY.md)
+and the [local browser test screenshot](docs/images/recovery-local-e2e.png).
+
+---
+
 ## Production & Mainnet Status Matrix
 
 | Component / Layer | Network / Protocol | Status | Verification Reference |
@@ -539,6 +580,7 @@ npm run dev:api
 | [`docs/SECURITY.md`](docs/SECURITY.md) | Multi-Chain Threat Model, Key Isolation, Policy Boundaries & ASA Approval Lifecycle. |
 | [`docs/REVENUE_MODEL.md`](docs/REVENUE_MODEL.md) | Commercial Monetization Architecture, Pricing Tiers & Builder Infrastructure. |
 | [`docs/MCP_SETUP.md`](docs/MCP_SETUP.md) | Unified MCP Tool Contract, Cursor/Claude Client Setup & Session Scoping Rules. |
+| [`docs/REBOUND_RECOVERY.md`](docs/REBOUND_RECOVERY.md) | Recoverable x402 purchases, local tests and production release guidance. |
 | [`docs/STATUS_REPORT.md`](docs/STATUS_REPORT.md) | Plain-English Status Matrix & Honest Feature Verification Scorecard. |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Strategic Three-Phase Evolution (Foundation Live → Multi-Chain Target → Ecosystem Future). |
 
